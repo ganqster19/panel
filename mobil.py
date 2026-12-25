@@ -222,7 +222,7 @@ def parse_tr_date(s):
 
 
 def mobil_min_date():
-    """Günler ve giderde geriye gidilebilen en eski gün (son 1 ay)."""
+    """Günler ve giderde geriye gidilebilen en eski gün (son MOBIL_HISTORY_MONTHS ay)."""
     return min_visible_date(months=MOBIL_HISTORY_MONTHS)
 
 
@@ -591,7 +591,7 @@ with b3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 st.caption(
-    f"📊 {len(jobs_list)} iş · {len(personnel)} personel · 📅 {sd_global} · son 1 ay"
+    f"📊 {len(jobs_list)} iş · {len(personnel)} personel · 📅 {sd_global} · son {MOBIL_HISTORY_MONTHS} ay"
     f" · 🔖 {DB_MODULE_VERSION}"
 )
 
@@ -731,7 +731,7 @@ with tab_takvim:
     min_d = mobil_min_date()
     cur = parse_tr_date(sd)
 
-    st.caption(f"Geçmiş: son 1 ay ({format_tr_date(min_d)} ve sonrası)")
+    st.caption(f"Geçmiş: son {MOBIL_HISTORY_MONTHS} ay ({format_tr_date(min_d)} ve sonrası)")
     st.markdown('<div class="nav-day-btn">', unsafe_allow_html=True)
     nav1, nav2, nav3 = st.columns(3)
     with nav1:

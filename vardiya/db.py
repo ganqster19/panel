@@ -1,5 +1,5 @@
 """Mobil ve servis panelleri için ortak DB bağlantısı."""
-DB_MODULE_VERSION = "2026.10.25-1"  # panellerde gösterilir; dağıtım tazeliğini doğrular
+DB_MODULE_VERSION = "2026.12.25-1"  # panellerde gösterilir; dağıtım tazeliğini doğrular
 
 import calendar
 import math
@@ -10,7 +10,7 @@ from typing import Optional
 from psycopg2.extras import RealDictCursor
 
 RETENTION_DAYS = 6  # servis: son 7 gün (bugün dahil) + tarihsiz kotalar
-MOBIL_HISTORY_MONTHS = 1  # mobil geçmiş görüntüleme: son 1 ay
+MOBIL_HISTORY_MONTHS = 2  # mobil geçmiş görüntüleme: son 2 ay
 
 JOB_INSERT_SQL = """
     INSERT INTO jobs (
@@ -957,7 +957,7 @@ def shift_months(d: date, months: int) -> date:
 
 
 def min_visible_date(days: int | None = None, months: int | None = None) -> date:
-    """Görülebilir en eski gün. Varsayılan: servis (son 7 gün). Mobil için months=1."""
+    """Görülebilir en eski gün. Varsayılan: servis (son 7 gün). Mobil için months=MOBIL_HISTORY_MONTHS."""
     if months:
         return shift_months(date.today(), -int(months))
     span = RETENTION_DAYS if days is None else int(days)
@@ -1106,7 +1106,7 @@ def load_panel_data(
 ):
     """admin=True → tam veri. admin=False → pencere + tarihsiz işler.
 
-    Varsayılan pencere son 7 gündür (servis). Mobil geçmiş için retention_months=1.
+    Varsayılan pencere son 7 gündür (servis). Mobil geçmiş için retention_months=MOBIL_HISTORY_MONTHS.
     """
     conn = get_db_connection()
     try:
