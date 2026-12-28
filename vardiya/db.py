@@ -605,6 +605,50 @@ def visit_worker_cost(group) -> float:
     return sum(float(r.get("price_worker") or 0) for r in group)
 
 
+def yillik_rapor_ozeti(db, jobs_list, trans_list, sy: int, aktif_ay=None, aktif_parametreler=None):
+    """Rapor & Analiz tanımıyla yılın 12 ayı için ciro, maliyet, kâr ve ziyaret sayısı.
+
+    Otomatik kalemler her ay için sistemden hesaplanır: saha personel maliyeti
+    (iş satırlarındaki price_worker) ve günlük giderler (expenses). Aktif ay için
+    düzenlenebilir parametreler (maaş/saha/diğer) verilirse onlar kullanılır;
+    diğer aylarda varsayılanlar geçerlidir (maaş 0, saha otomatik, diğer 0).
+    """
+    expenses = (db or {}).get("expenses", []) or []
+    satirlar = []
+    for ay in range(1, 13):
+        arama = f".{ay:02d}.{sy}"
+        ay_isleri = [j for j in (jobs_list or []) if j.get("date") and arama in j["date"]]
+        gruplar = group_jobs_by_visit(ay_isleri)
+        ciro = sum(visit_customer_revenue(g) for g in gruplar)
+        ciro += sum(
+            float(t.get("amount") or 0)
+            for t in (trans_list or [])
+            if t.get("date") and t.get("type") == "income" and arama in t["date"]
+        )
+        otomatik_saha = sum(float(j.get("price_worker") or 0) for j in ay_isleri)
+        gunluk_gider = sum(
+            float(e.get("amount") or 0)
+            for e in expenses
+            if e.get("date") and arama in e["date"]
+        )
+        if ay == aktif_ay and aktif_parametreler is not None:
+            maas = float(aktif_parametreler.get("maas") or 0)
+            saha = float(aktif_parametreler.get("saha") or 0)
+            diger = float(aktif_parametreler.get("diger") or 0)
+        else:
+            maas, saha, diger = 0.0, otomatik_saha, 0.0
+        maliyet = maas + saha + diger + gunluk_gider
+        satirlar.append({
+            "ay": ay,
+            "ay_adi": calendar.month_name[ay],
+            "ziyaret": len(gruplar),
+            "ciro": ciro,
+            "maliyet": maliyet,
+            "kar": ciro - maliyet,
+        })
+    return satirlar
+
+
 def resolve_row_staff_name(row, pros_by_id=None, students_by_id=None):
     """Satır için görüntülenecek personel adı."""
     pros_by_id = pros_by_id or {}

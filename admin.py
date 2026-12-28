@@ -23,7 +23,7 @@ from vardiya.db import (
     build_visit_db_rows, JOB_INSERT_SQL, build_subscription_calendar_meta,
     subscription_labels_merged, subscription_label, sort_visit_groups, visit_has_pro,
     visit_delete_action, split_group_by_session, visit_customer_revenue,
-    hesapla_abonelik_yukumluluk, ay_ziyaret_cirosu,
+    hesapla_abonelik_yukumluluk, ay_ziyaret_cirosu, yillik_rapor_ozeti,
     build_visit_summaries, aggregate_visit_summaries, customer_ranking_from_summaries,
     db_diagnostics, JOB_TAG_ADD_LABELS, job_tag_from_label, job_tag_label,
     job_tag_icon, job_tag_css, job_tag_option_index, is_subscription_tag,
@@ -1711,6 +1711,63 @@ with tabs[5]:
     c3.metric("💹 Net Kâr", f"{toplam_kar:,.0f} ₺", f"{verimlilik:.1f}% Kâr Marjı")
     c4.metric("📋 Tamamlanan Ziyaret", f"{total_job_count} Adet")
     c5.metric("🎓 Öğrenci Ziyaretleri", f"{ogrenci_is_sayisi} Adet", f"👔 Pro: {pro_is_sayisi}")
+
+    st.divider()
+    yillik_satirlar = yillik_rapor_ozeti(
+        db, jobs_list, trans_list, sy,
+        aktif_ay=sm,
+        aktif_parametreler={
+            "maas": sabit_maas_input,
+            "saha": saha_maliyet_input,
+            "diger": diger_gider_input,
+        },
+    )
+    yillik_ciro = sum(r["ciro"] for r in yillik_satirlar)
+    yillik_maliyet = sum(r["maliyet"] for r in yillik_satirlar)
+    yillik_kar = sum(r["kar"] for r in yillik_satirlar)
+    yillik_ziyaret = sum(r["ziyaret"] for r in yillik_satirlar)
+    yillik_marj = (yillik_kar / yillik_ciro * 100) if yillik_ciro > 0 else 0
+
+    st.markdown(f"#### 📅 {sy} Yılı Özeti — Tüm Ayların Toplamı")
+    st.caption(
+        "Her ay için ciro, maliyet ve kâr; en altta yıl toplamı. "
+        "Seçili ayın düzenlenebilir parametreleri bu tabloya yansır; diğer aylar otomatik değerlerle hesaplanır."
+    )
+    yc1, yc2, yc3 = st.columns(3)
+    yc1.metric("💰 Yıllık Ciro", f"{yillik_ciro:,.0f} ₺")
+    yc2.metric("📉 Yıllık Maliyet", f"{yillik_maliyet:,.0f} ₺")
+    yc3.metric("💹 Yıllık Kâr", f"{yillik_kar:,.0f} ₺", f"{yillik_marj:.1f}% Kâr Marjı")
+
+    yillik_df = pd.DataFrame(
+        [
+            {
+                "Ay": r["ay_adi"],
+                "Ziyaret": r["ziyaret"],
+                "Ciro (₺)": r["ciro"],
+                "Maliyet (₺)": r["maliyet"],
+                "Kâr (₺)": r["kar"],
+            }
+            for r in yillik_satirlar
+        ] + [
+            {
+                "Ay": "TOPLAM",
+                "Ziyaret": yillik_ziyaret,
+                "Ciro (₺)": yillik_ciro,
+                "Maliyet (₺)": yillik_maliyet,
+                "Kâr (₺)": yillik_kar,
+            }
+        ]
+    )
+    st.dataframe(
+        yillik_df,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "Ciro (₺)": st.column_config.NumberColumn(format="%.0f"),
+            "Maliyet (₺)": st.column_config.NumberColumn(format="%.0f"),
+            "Kâr (₺)": st.column_config.NumberColumn(format="%.0f"),
+        },
+    )
 
     st.markdown("#### 🥧 Ciro nereden geliyor?")
     st.caption("Dış halkada her müşteri bir dilim; dilimler etiketine (otel, anahtar teslim, tek sefer, abonelik) göre gruplanır.")

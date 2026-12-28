@@ -4,6 +4,7 @@ Mobil vardiya paneli — iş ekle/sil, takvim, müşteri, personel, konum & tele
 Çalıştırma: streamlit run mobil.py
 """
 import streamlit as st
+import pandas as pd
 import uuid
 import calendar
 from datetime import datetime, timedelta, date
@@ -948,6 +949,69 @@ with tab_analiz:
     m3, m4 = st.columns(2)
     m3.metric("Ciro", f"{agg['ciro']:,.0f} ₺")
     m4.metric("Maliyet", f"{agg['maliyet']:,.0f} ₺")
+
+    yil_summaries = build_visit_summaries(
+        analiz_jobs,
+        customer_id=sec_cid,
+        date_from=date(sy, 1, 1),
+        date_to=date(sy, 12, 31),
+        meta=sub_meta_a,
+    )
+    yil_agg = aggregate_visit_summaries(yil_summaries)
+
+    st.markdown(f"#### 📅 {sy} Yılı Toplamı (Tüm Aylar)")
+    if sec_cid is not None:
+        st.caption(f"Seçili müşteri: {sec_m}")
+    ym1, ym2 = st.columns(2)
+    ym1.metric("Yıllık Ciro", f"{yil_agg['ciro']:,.0f} ₺")
+    ym2.metric("Yıllık Maliyet", f"{yil_agg['maliyet']:,.0f} ₺")
+    ym3, ym4 = st.columns(2)
+    ym3.metric("Yıllık Kâr", f"{yil_agg['kar']:,.0f} ₺")
+    ym4.metric("Yıllık Ziyaret", f"{yil_agg['visits']}")
+
+    aylik = {
+        ay: {
+            "Ay": calendar.month_name[ay],
+            "Ziyaret": 0,
+            "Ciro (₺)": 0.0,
+            "Maliyet (₺)": 0.0,
+            "Kâr (₺)": 0.0,
+        }
+        for ay in range(1, 13)
+    }
+    for s in yil_summaries:
+        d = s["_sort_date"]
+        if d.year != sy:
+            continue
+        row = aylik[d.month]
+        row["Ziyaret"] += 1
+        row["Ciro (₺)"] += s["ciro"]
+        row["Maliyet (₺)"] += s["maliyet"]
+        row["Kâr (₺)"] += s["kar"]
+
+    with st.expander(f"📆 {sy} aylık dağılım", expanded=False):
+        yillik_df = pd.DataFrame(
+            list(aylik.values())
+            + [
+                {
+                    "Ay": "TOPLAM",
+                    "Ziyaret": yil_agg["visits"],
+                    "Ciro (₺)": yil_agg["ciro"],
+                    "Maliyet (₺)": yil_agg["maliyet"],
+                    "Kâr (₺)": yil_agg["kar"],
+                }
+            ]
+        )
+        st.dataframe(
+            yillik_df,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "Ciro (₺)": st.column_config.NumberColumn(format="%.0f"),
+                "Maliyet (₺)": st.column_config.NumberColumn(format="%.0f"),
+                "Kâr (₺)": st.column_config.NumberColumn(format="%.0f"),
+            },
+        )
 
     st.markdown("#### 🥧 Ciro nereden geliyor?")
     st.caption("Dış halkada her müşteri bir dilim; dilimler etiketine göre gruplanır. İç halka etiket toplamıdır.")

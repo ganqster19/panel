@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from vardiya import islemler as I
 from vardiya.isakisi import FIYAT
+from vardiya.db import yillik_rapor_ozeti
 
 BUGUN = date.today()
 hata_sayisi = 0
@@ -137,6 +138,48 @@ kontrol("kaydedilmemiş satır silinmez",
 print("11) Aynı güne taşıma reddedilir")
 kontrol("aynı tarih hatası", I.is_tasi(veri2, "nazlı hanım", "10.09.2026", "10.09.2026")[0].startswith("Hata"),
         I.is_tasi(veri2, "nazlı hanım", "10.09.2026", "10.09.2026")[0])
+
+print("12) Yıllık rapor: tüm ayların ciro, maliyet ve kâr toplamı")
+yil_db = {
+    "expenses": [
+        {"date": "10.01.2026", "amount": 500},
+        {"date": "05.02.2026", "amount": 250},
+        {"date": "10.01.2025", "amount": 9999},
+    ]
+}
+yil_jobs = [
+    {"id": 1, "date": "10.01.2026", "customer_id": 1, "name": "A", "group_id": "g1",
+     "job_tag": "one_time", "price_customer": 5000, "price_worker": 2000},
+    {"id": 2, "date": "10.01.2026", "customer_id": 1, "name": "A", "group_id": "g1",
+     "job_tag": "one_time", "price_customer": 0, "price_worker": 1000},
+    {"id": 3, "date": "15.02.2026", "customer_id": 2, "name": "B", "group_id": "g2",
+     "job_tag": "one_time", "price_customer": 3000, "price_worker": 1200},
+    {"id": 4, "date": "01.02.2025", "customer_id": 2, "name": "B", "group_id": "g3",
+     "job_tag": "one_time", "price_customer": 9999, "price_worker": 9999},
+]
+yil_trans = [
+    {"date": "20.01.2026", "type": "income", "amount": 700},
+    {"date": "21.01.2026", "type": "expense", "amount": 400},
+    {"date": "22.01.2026", "type": "income", "amount": 100},
+]
+yil_satirlar = yillik_rapor_ozeti(
+    yil_db, yil_jobs, yil_trans, 2026,
+    aktif_ay=2, aktif_parametreler={"maas": 1000, "saha": 1500, "diger": 200},
+)
+ocak, subat = yil_satirlar[0], yil_satirlar[1]
+kontrol("12 ay döner", len(yil_satirlar) == 12, len(yil_satirlar))
+kontrol("Ocak ciro (iş + ek gelir)", ocak["ciro"] == 5800, ocak)
+kontrol("Ocak maliyet (otomatik saha + günlük gider)", ocak["maliyet"] == 3500, ocak)
+kontrol("Ocak kâr", ocak["kar"] == 2300, ocak)
+kontrol("Şubat aktif parametrelerle maliyet", subat["maliyet"] == 2950, subat)
+kontrol("Şubat kâr", subat["kar"] == 50, subat)
+kontrol("Diğer yılın kayıtları sayılmadı",
+        sum(r["ciro"] for r in yil_satirlar) == 8800,
+        sum(r["ciro"] for r in yil_satirlar))
+kontrol("Yıllık maliyet toplamı", sum(r["maliyet"] for r in yil_satirlar) == 6450,
+        sum(r["maliyet"] for r in yil_satirlar))
+kontrol("Yıllık kâr toplamı", sum(r["kar"] for r in yil_satirlar) == 2350,
+        sum(r["kar"] for r in yil_satirlar))
 
 print()
 if hata_sayisi:
